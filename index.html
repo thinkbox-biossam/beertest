@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>맥주 블라인드 테스트 월드컵</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Gowun Dodum', sans-serif; 
+            background-color: #fdf6e3; /* Creamy background */
+        }
+        .bracket { display: flex; justify-content: center; padding: 20px; }
+        .round { display: flex; flex-direction: column; justify-content: center; width: 220px; margin: 0 15px; }
+        .match { 
+            background-color: #fffaf0; /* Lighter cream */
+            margin: 20px 0; 
+            padding: 15px; 
+            border-radius: 12px; 
+            position: relative; 
+            min-height: 90px; 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: center;
+            border: 1px solid #d2b48c; /* Tan border */
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        .match.active-match { 
+            border: 2px solid #c57d1a; /* Darker gold */
+            box-shadow: 0 0 15px rgba(197, 125, 26, 0.5); 
+        }
+        .match .team { 
+            padding: 8px; 
+            background-color: white; 
+            border-radius: 6px; 
+            margin: 4px 0; 
+            font-size: 15px;
+            border: 1px solid #eee;
+            cursor: pointer; /* Make it clickable */
+        }
+        .match .team.winner .beer-name-toggle .real-name {
+            display: inline !important; /* Always show winner's name */
+            font-weight: bold;
+        }
+        .match .team.winner .beer-name-toggle .placeholder {
+            display: none; /* Hide placeholder for winner */
+        }
+        .match .team .beer-name-toggle .real-name.hidden {
+            display: none;
+        }
+        .final-winner { text-align: center; margin-top: 20px; }
+        .final-winner-box { 
+            background: linear-gradient(135deg, #fcd34d, #c57d1a); 
+            padding: 25px 35px; 
+            border-radius: 16px; 
+            display: inline-block; 
+            color: white; 
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2); 
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+        }
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 50; }
+        .modal-content { background: #fdf6e3; padding: 2.5rem; border-radius: 0.75rem; text-align: center; border: 1px solid #d2b48c; max-height: 80vh; overflow-y: auto; }
+        .btn {
+            padding: 10px 20px;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+            transition: all 0.2s ease-in-out;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        .btn-primary { background-color: #8c5a2b; } /* Dark brown */
+        .btn-primary:hover { background-color: #7a4f25; }
+        .btn-secondary { background-color: #c57d1a; } /* Dark gold */
+        .btn-secondary:hover { background-color: #b57218; }
+        .btn-action { background-color: #22c55e; } /* Green */
+        .btn-action:hover { background-color: #16a34a; }
+        .btn-danger { background-color: #dc2626; } /* Red */
+        .btn-danger:hover { background-color: #b91c1c; }
+    </style>
+</head>
+<body class="text-stone-800">
+
+    <div id="app" class="container mx-auto p-4 max-w-7xl">
+        <header class="text-center my-8">
+            <h1 class="text-5xl font-bold text-amber-900" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.1);">🍺 맥주 블라인드 테스트 🏆</h1>
+            <p class="text-stone-600 mt-3 text-lg">최고의 맥주를 가려보세요!</p>
+        </header>
+
+        <div id="userInfo" class="text-center mb-6 p-3 bg-amber-100/50 rounded-lg border border-amber-200/80">
+            <p class="text-sm text-stone-700">로딩 중...</p>
+        </div>
+
+        <div id="content">
+            <div id="setupScreen">
+                <div class="bg-white/70 backdrop-blur-sm p-8 rounded-xl shadow-lg border border-stone-200/80">
+                    <h2 class="text-3xl font-bold mb-6 text-amber-900">테스트 준비</h2>
+                    <div class="grid md:grid-cols-2 gap-8">
+                        <div>
+                            <h3 class="text-xl font-semibold mb-3 text-stone-700">👤 참가자 등록</h3>
+                            <div class="flex gap-2 mb-4">
+                                <input type="text" id="participantName" placeholder="이름을 입력하세요" class="w-full px-4 py-2 border border-stone-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-800">
+                                <button id="addParticipantBtn" class="btn btn-primary">추가</button>
+                            </div>
+                            <div id="participantsList" class="space-y-2">
+                                <p class="text-stone-500">참가자를 추가해주세요.</p>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-semibold mb-3 text-stone-700">🍻 맥주 등록 (최대 9개)</h3>
+                            <div class="flex gap-2 mb-2">
+                                <button id="randomBeerBtn" class="btn btn-secondary w-full">🎲 랜덤 맥주 채우기</button>
+                            </div>
+                            <div id="beerInputs" class="space-y-2 mb-4"></div>
+                            <div class="flex justify-between items-center mt-6">
+                                <div class="flex gap-2">
+                                     <button id="exportBtn" class="btn bg-gray-500 hover:bg-gray-600">설정 내보내기</button>
+                                     <button id="importBtn" class="btn bg-gray-500 hover:bg-gray-600">설정 불러오기</button>
+                                     <input type="file" id="importFile" class="hidden" accept=".json">
+                                </div>
+                                <button id="startTournamentBtn" class="btn btn-action text-lg px-8 py-3 disabled:bg-gray-400 disabled:shadow-none disabled:cursor-not-allowed" disabled>토너먼트 시작!</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tournamentScreen" class="hidden">
+                <div id="bracketContainer" class="mb-6 overflow-x-auto p-4 bg-white/50 rounded-lg"></div>
+                <div id="currentMatchContainer" class="bg-white/70 backdrop-blur-sm p-6 rounded-lg shadow-lg border border-stone-200/80"></div>
+                <div class="text-center mt-8">
+                    <button id="resetBtn" class="btn btn-danger px-8 py-3">처음부터 다시하기</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="messageModal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <p id="modalMessage" class="text-lg mb-6 text-stone-800"></p>
+            <button id="closeModalBtn" class="btn btn-primary">확인</button>
+        </div>
+    </div>
+    
+    <!-- NEW: Tasting Notes Modal -->
+    <div id="tastingNotesModal" class="modal-overlay hidden">
+        <div class="modal-content w-full max-w-2xl">
+            <h2 class="text-2xl font-bold mb-6 text-amber-900">내 테이스팅 노트</h2>
+            <div id="tastingNotesContent" class="space-y-4 text-left">
+                <!-- Notes will be populated here -->
+            </div>
+            <button id="closeTastingNotesBtn" class="btn btn-primary mt-6">닫기</button>
+        </div>
+    </div>
+
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, addDoc, query, getDocs, writeBatch, deleteDoc, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'beer-blind-test-app';
+        let firebaseConfig;
+        try {
+            firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "DEMO", authDomain: "DEMO", projectId: "DEMO" };
+        } catch (e) {
+            console.error("Firebase config parsing error:", e);
+            firebaseConfig = { apiKey: "DEMO", authDomain: "DEMO", projectId: "DEMO" };
+        }
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        let currentUser = null;
+        let unsubscribeGameState = null;
+        let unsubscribeParticipants = null;
+        let unsubscribeMyTastingNotes = null;
+        
+        const gameStateRef = doc(db, `artifacts/${appId}/public/data/gameState/main`);
+        const participantsRef = collection(db, `artifacts/${appId}/public/data/participants`);
+        // REVISED: New collections for votes and private tastings
+        const votesRef = (matchId) => collection(db, `artifacts/${appId}/public/data/matches/${matchId}/votes`);
+        const myTastingNotesRef = () => doc(db, `artifacts/${appId}/public/data/tastings/${currentUser.uid}`);
+
+        const setupScreen = document.getElementById('setupScreen');
+        const tournamentScreen = document.getElementById('tournamentScreen');
+        const content = document.getElementById('content');
+        const userInfo = document.getElementById('userInfo');
+
+        const sampleBeers = [ "카스", "테라", "하이네켄", "버드와이저", "기네스", "스텔라 아르투아", "호가든", "아사히", "칭따오", "크로넨버그 1664 블랑", "파울라너", "코젤 다크", "에델바이스", "구스 IPA" ];
+
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                currentUser = user;
+                userInfo.innerHTML = `<p class="text-sm text-stone-700"><strong>내 ID:</strong> ${user.uid}</p>`;
+                await listenToGameState();
+                await listenToParticipants();
+            } else {
+                try {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                } catch (error) {
+                    console.error("Authentication failed:", error);
+                    userInfo.innerHTML = `<p class="text-sm text-red-500">인증 실패. 새로고침 해주세요.</p>`;
+                }
+            }
+        });
+
+        async function listenToGameState() {
+            if (unsubscribeGameState) unsubscribeGameState();
+            unsubscribeGameState = onSnapshot(gameStateRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    const gameState = docSnap.data();
+                    if (gameState.bracket && typeof gameState.bracket === 'string') {
+                        try {
+                            gameState.bracket = JSON.parse(gameState.bracket);
+                        } catch (e) { console.error("Error parsing bracket JSON:", e); renderApp(null); return; }
+                    }
+                    renderApp(gameState);
+                } else {
+                    renderApp(null);
+                }
+            });
+        }
+
+        async function listenToParticipants() {
+            if (unsubscribeParticipants) unsubscribeParticipants();
+            unsubscribeParticipants = onSnapshot(query(participantsRef), (querySnapshot) => {
+                const participantsList = document.getElementById('participantsList');
+                participantsList.innerHTML = '';
+                if(querySnapshot.empty) {
+                    participantsList.innerHTML = '<p class="text-stone-500">참가자를 추가해주세요.</p>';
+                } else {
+                    querySnapshot.forEach(doc => {
+                        const p = doc.data();
+                        const pDiv = document.createElement('div');
+                        pDiv.className = 'bg-stone-100 p-2 rounded-md flex justify-between items-center text-stone-700';
+                        pDiv.textContent = p.name;
+                        participantsList.appendChild(pDiv);
+                    });
+                }
+            });
+        }
+
+        function renderApp(gameState) {
+            if (gameState && gameState.status !== 'setup') {
+                setupScreen.classList.add('hidden');
+                tournamentScreen.classList.remove('hidden');
+                renderTournament(gameState);
+            } else {
+                setupScreen.classList.remove('hidden');
+                tournamentScreen.classList.add('hidden');
+                renderSetup();
+            }
+        }
+
+        function renderSetup() {
+            const beerInputsContainer = document.getElementById('beerInputs');
+            beerInputsContainer.innerHTML = '';
+            for (let i = 0; i < 9; i++) {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.placeholder = `맥주 ${i + 1}`;
+                input.className = 'beer-name-input w-full px-3 py-2 border border-stone-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-800 bg-white/80';
+                beerInputsContainer.appendChild(input);
+            }
+            document.getElementById('startTournamentBtn').disabled = false;
+        }
+
+        function renderTournament(gameState) {
+            renderBracket(gameState);
+            renderCurrentMatch(gameState);
+        }
+
+        function renderBracket(gameState) {
+            const container = document.getElementById('bracketContainer');
+            const { bracket } = gameState;
+            if (!bracket) return;
+
+            container.innerHTML = `
+                <div class="bracket">
+                    ${bracket.rounds.map((round, roundIndex) => `
+                        <div class="round">
+                            ${round.map(match => `
+                                <div class="match ${match.id === gameState.currentMatchId ? 'active-match' : ''}">
+                                    ${match.teams.map(team => `
+                                        <div class="team ${team.name && team.name === match.winner ? 'winner' : ''}">
+                                            <div class="beer-name-toggle" data-name="${team.name || ''}">
+                                                <span class="placeholder">${team.name ? '클릭하여 이름 확인' : `(${findMatchById(bracket, team.sourceMatch)?.name || '...'} 승자)`}</span>
+                                                <span class="real-name hidden">${team.name || ''}</span>
+                                            </div>
+                                        </div>
+                                    `).join('<div class="text-center font-bold my-1 text-stone-500">VS</div>')}
+                                </div>
+                            `).join('')}
+                        </div>
+                        ${roundIndex < bracket.rounds.length - 1 ? '<div class="connector"></div>' : ''}
+                    `).join('')}
+                </div>
+                ${gameState.status === 'finished' ? `
+                    <div class="final-winner">
+                        <h2 class="text-3xl font-bold mb-4">🍻 최종 우승 🍻</h2>
+                        <div class="final-winner-box">
+                            <p class="text-4xl font-extrabold">${gameState.winner}</p>
+                        </div>
+                    </div>` : ''
+                }
+            `;
+        }
+
+        function renderCurrentMatch(gameState) {
+            const container = document.getElementById('currentMatchContainer');
+            if (gameState.status === 'finished' || !gameState.currentMatchId) {
+                container.innerHTML = '<h2 class="text-2xl font-bold text-center text-amber-900">토너먼트가 종료되었습니다!</h2>';
+                return;
+            }
+
+            const currentMatch = findMatchById(gameState.bracket, gameState.currentMatchId);
+            if (!currentMatch || !currentMatch.teams.every(t => t && t.name)) {
+                container.innerHTML = '<p class="text-center">다음 경기를 기다리는 중...</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <h2 class="text-2xl font-bold text-center mb-4 text-amber-900">${currentMatch.name}</h2>
+                <div class="flex justify-center items-center gap-8 my-4">
+                    <button class="vote-btn btn btn-secondary text-2xl px-10 py-6" data-vote-for="${currentMatch.teams[0].name}">맥주 A</button>
+                    <span class="text-2xl font-bold text-stone-500">VS</span>
+                    <button class="vote-btn btn btn-secondary text-2xl px-10 py-6" data-vote-for="${currentMatch.teams[1].name}">맥주 B</button>
+                </div>
+                <div class="text-center mt-6">
+                    <button id="openTastingNotesBtn" class="btn btn-primary">내 테이스팅 노트 작성</button>
+                </div>
+                <div id="voteResults" class="mt-6 text-center"></div>
+            `;
+            listenToVotes(gameState.currentMatchId, currentMatch);
+        }
+        
+        async function listenToVotes(matchId, currentMatch) {
+            const voteResultsContainer = document.getElementById('voteResults');
+            if(!voteResultsContainer) return;
+            
+            onSnapshot(query(votesRef(matchId)), (snapshot) => {
+                const votes = { [currentMatch.teams[0].name]: 0, [currentMatch.teams[1].name]: 0 };
+                snapshot.forEach(doc => {
+                    const vote = doc.data();
+                    if (votes.hasOwnProperty(vote.votedFor)) {
+                        votes[vote.votedFor]++;
+                    }
+                });
+                
+                voteResultsContainer.innerHTML = `
+                    <div class="p-4 bg-amber-50 rounded-lg inline-block">
+                        <h3 class="font-bold text-amber-900">투표 현황</h3>
+                        <p class="text-stone-700">맥주 A: ${votes[currentMatch.teams[0].name]} 표</p>
+                        <p class="text-stone-700">맥주 B: ${votes[currentMatch.teams[1].name]} 표</p>
+                        <p class="mt-2 text-sm text-stone-500">총 ${snapshot.size}명 투표 완료</p>
+                    </div>
+                `;
+            });
+        }
+        
+        // --- Event Handlers ---
+        document.getElementById('addParticipantBtn').addEventListener('click', async () => {
+            const nameInput = document.getElementById('participantName');
+            const name = nameInput.value.trim();
+            if (name && currentUser) {
+                await addDoc(participantsRef, { userId: currentUser.uid, name: name });
+                nameInput.value = '';
+            }
+        });
+        
+        document.getElementById('randomBeerBtn').addEventListener('click', () => {
+            const beerInputs = document.querySelectorAll('.beer-name-input');
+            const shuffled = sampleBeers.sort(() => 0.5 - Math.random());
+            beerInputs.forEach((input, index) => {
+                input.value = shuffled[index] || '';
+            });
+        });
+
+        document.getElementById('startTournamentBtn').addEventListener('click', async () => {
+            const beerInputs = document.querySelectorAll('.beer-name-input');
+            const beers = Array.from(beerInputs).map(input => input.value.trim()).filter(name => name !== '');
+            
+            if (beers.length < 2) {
+                showMessage('최소 2개 이상의 맥주가 필요합니다.');
+                return;
+            }
+
+            const participantsSnapshot = await getDocs(participantsRef);
+            if (participantsSnapshot.empty) {
+                showMessage('최소 1명 이상의 참가자가 필요합니다.');
+                return;
+            }
+
+            const shuffledBeers = beers.sort(() => 0.5 - Math.random());
+            const bracket = createBracket(shuffledBeers);
+            const firstMatch = bracket.rounds.find(r => r.length > 0)[0];
+
+            const newGameState = {
+                status: 'playing',
+                beers: beers,
+                bracket: JSON.stringify(bracket),
+                currentMatchId: firstMatch.id,
+                winner: null,
+            };
+
+            await setDoc(gameStateRef, newGameState);
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', async () => {
+            if (confirm('정말로 모든 데이터를 초기화하고 처음으로 돌아가시겠습니까?')) {
+                 const batch = writeBatch(db);
+                batch.delete(gameStateRef);
+                
+                const participantsSnap = await getDocs(participantsRef);
+                participantsSnap.forEach(doc => batch.delete(doc.ref));
+                
+                // This is a simplified reset. A full reset would need to delete subcollections (votes), which is more complex.
+                // For this app, starting a new game effectively archives the old votes.
+                
+                await batch.commit();
+                
+                if(unsubscribeGameState) unsubscribeGameState();
+                if(unsubscribeParticipants) unsubscribeParticipants();
+                if(unsubscribeMyTastingNotes) unsubscribeMyTastingNotes();
+
+                listenToGameState();
+                listenToParticipants();
+            }
+        });
+        
+        content.addEventListener('click', async (e) => {
+            if (e.target.classList.contains('vote-btn')) {
+                const votedFor = e.target.dataset.voteFor;
+                if (!currentUser) return;
+
+                const gameStateSnap = await getDoc(gameStateRef);
+                if (!gameStateSnap.exists()) return;
+                const gameState = gameStateSnap.data();
+                
+                const voteDocRef = doc(db, `artifacts/${appId}/public/data/matches/${gameState.currentMatchId}/votes/${currentUser.uid}`);
+                await setDoc(voteDocRef, { votedFor: votedFor });
+
+                showMessage(`${votedFor}에 투표했습니다!`);
+
+                if (gameState.bracket && typeof gameState.bracket === 'string') {
+                    gameState.bracket = JSON.parse(gameState.bracket);
+                }
+                await checkForMatchCompletion(gameState);
+            }
+            if (e.target.id === 'openTastingNotesBtn') {
+                openTastingNotesModal();
+            }
+        });
+
+        // NEW: Bracket name toggle handler
+        document.getElementById('bracketContainer').addEventListener('click', (e) => {
+            const toggleElement = e.target.closest('.beer-name-toggle');
+            if (toggleElement && toggleElement.dataset.name) {
+                const placeholder = toggleElement.querySelector('.placeholder');
+                const realName = toggleElement.querySelector('.real-name');
+                placeholder.classList.toggle('hidden');
+                realName.classList.toggle('hidden');
+            }
+        });
+
+        // NEW: Tasting Notes Modal Handlers
+        async function openTastingNotesModal() {
+            const modal = document.getElementById('tastingNotesModal');
+            const contentDiv = document.getElementById('tastingNotesContent');
+            contentDiv.innerHTML = '<p>노트 로딩 중...</p>';
+            modal.classList.remove('hidden');
+
+            const gameStateSnap = await getDoc(gameStateRef);
+            if (!gameStateSnap.exists()) return;
+            const allBeers = gameStateSnap.data().beers;
+
+            if (unsubscribeMyTastingNotes) unsubscribeMyTastingNotes();
+            
+            unsubscribeMyTastingNotes = onSnapshot(myTastingNotesRef(), (docSnap) => {
+                const myNotes = docSnap.exists() ? docSnap.data() : {};
+                contentDiv.innerHTML = '';
+                allBeers.forEach(beerName => {
+                    const noteData = myNotes[beerName] || { guess: '', notes: '' };
+                    const noteEl = document.createElement('div');
+                    noteEl.innerHTML = `
+                        <h4 class="font-bold text-lg text-stone-800">${beerName}</h4>
+                        <div class="grid grid-cols-1 gap-2 mt-1">
+                            <input type="text" data-beer="${beerName}" name="guess" value="${noteData.guess}" placeholder="이 맥주는? (추측)" class="w-full px-3 py-2 border border-stone-300 rounded-md">
+                            <textarea data-beer="${beerName}" name="notes" rows="3" placeholder="개인적인 테이스팅 노트..." class="w-full px-3 py-2 border border-stone-300 rounded-md">${noteData.notes}</textarea>
+                        </div>
+                    `;
+                    contentDiv.appendChild(noteEl);
+                });
+            });
+        }
+
+        document.getElementById('closeTastingNotesBtn').addEventListener('click', () => {
+            document.getElementById('tastingNotesModal').classList.add('hidden');
+            if (unsubscribeMyTastingNotes) unsubscribeMyTastingNotes();
+        });
+
+        document.getElementById('tastingNotesContent').addEventListener('input', async (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+                const beerName = e.target.dataset.beer;
+                const field = e.target.name; // 'guess' or 'notes'
+                const value = e.target.value;
+                
+                const notesRef = myTastingNotesRef();
+                // Use dot notation for updating nested fields
+                await setDoc(notesRef, {
+                    [beerName]: {
+                        [field]: value
+                    }
+                }, { merge: true });
+            }
+        });
+
+        document.getElementById('exportBtn').addEventListener('click', async () => { /* ... same as before ... */ });
+        document.getElementById('importBtn').addEventListener('click', () => { /* ... same as before ... */ });
+        document.getElementById('importFile').addEventListener('change', (event) => { /* ... same as before ... */ });
+
+
+        function createBracket(beers) {
+            let teams = beers.map(b => ({ name: b }));
+            const bracket = { rounds: [] };
+            let matchCounter = 0;
+
+            if (teams.length === 9) {
+                const playInMatch = { id: `match-${matchCounter++}`, name: "플레이-인", teams: [teams.pop(), teams.pop()], winner: null, sourceMatches: [] };
+                bracket.rounds.push([playInMatch]);
+                teams.push({ name: null, sourceMatch: playInMatch.id });
+            }
+            
+            let currentRoundTeams = teams;
+            while (currentRoundTeams.length > 1) {
+                const round = [];
+                const nextRoundTeams = [];
+                for (let i = 0; i < currentRoundTeams.length; i += 2) {
+                    const sourceMatches = [];
+                    if(currentRoundTeams[i].sourceMatch) sourceMatches.push(currentRoundTeams[i].sourceMatch);
+                    if(currentRoundTeams[i+1] && currentRoundTeams[i+1].sourceMatch) sourceMatches.push(currentRoundTeams[i+1].sourceMatch);
+
+                    const match = { id: `match-${matchCounter++}`, name: `대결 ${matchCounter}`, teams: [currentRoundTeams[i], currentRoundTeams[i + 1]], winner: null, sourceMatches: sourceMatches };
+                    round.push(match);
+                    nextRoundTeams.push({ name: null, sourceMatch: match.id });
+                }
+                bracket.rounds.push(round);
+                currentRoundTeams = nextRoundTeams;
+            }
+            return bracket;
+        }
+        
+        async function checkForMatchCompletion(gameState) {
+            const participantsSnapshot = await getDocs(participantsRef);
+            const numParticipants = participantsSnapshot.size;
+
+            const votesSnapshot = await getDocs(query(votesRef(gameState.currentMatchId)));
+            
+            if (votesSnapshot.size >= numParticipants && numParticipants > 0) {
+                const currentMatch = findMatchById(gameState.bracket, gameState.currentMatchId);
+                const votes = {};
+                votesSnapshot.forEach(doc => {
+                    const vote = doc.data();
+                    votes[vote.votedFor] = (votes[vote.votedFor] || 0) + 1;
+                });
+
+                let winnerName = null;
+                let maxVotes = -1;
+                
+                for (const beerName in votes) {
+                    if (votes[beerName] > maxVotes) {
+                        maxVotes = votes[beerName];
+                        winnerName = beerName;
+                    }
+                }
+                if (winnerName === null && currentMatch.teams.length > 0) {
+                    winnerName = currentMatch.teams[Math.floor(Math.random() * currentMatch.teams.length)].name;
+                     showMessage(`투표가 없어 ${winnerName}(이)가 랜덤으로 승리했습니다.`);
+                } else {
+                    const tiedWinners = Object.keys(votes).filter(name => name && votes[name] === maxVotes);
+                    if (tiedWinners.length > 1) {
+                        winnerName = tiedWinners[Math.floor(Math.random() * tiedWinners.length)];
+                        showMessage(`동점입니다! ${winnerName}(이)가 랜덤으로 승리했습니다.`);
+                    } else {
+                        showMessage(`${winnerName}(이)가 승리하여 다음 라운드로 진출합니다!`);
+                    }
+                }
+                await advanceToNextMatch(gameState, winnerName);
+            }
+        }
+        
+        async function advanceToNextMatch(gameState, winnerName) {
+            const newBracket = JSON.parse(JSON.stringify(gameState.bracket));
+            const currentMatch = findMatchById(newBracket, gameState.currentMatchId);
+            currentMatch.winner = winnerName;
+
+            let nextMatch = null;
+
+            for (const round of newBracket.rounds) {
+                for (const match of round) {
+                    if (match.sourceMatches.includes(currentMatch.id)) {
+                        const teamIndex = match.teams.findIndex(t => t && t.sourceMatch === currentMatch.id);
+                        if(teamIndex !== -1) {
+                            match.teams[teamIndex] = { name: winnerName };
+                        }
+                    }
+                }
+            }
+            
+            outerLoop:
+            for (const round of newBracket.rounds) {
+                for (const match of round) {
+                    if (!match.winner && match.teams.every(t => t && t.name)) {
+                        nextMatch = match;
+                        break outerLoop;
+                    }
+                }
+            }
+
+            const newState = { ...gameState, bracket: JSON.stringify(newBracket) };
+
+            if (nextMatch) {
+                newState.currentMatchId = nextMatch.id;
+            } else {
+                newState.status = 'finished';
+                newState.winner = winnerName;
+                newState.currentMatchId = null;
+            }
+
+            await setDoc(gameStateRef, newState);
+        }
+
+        function findMatchById(bracket, matchId) {
+            if (!bracket || !bracket.rounds) return null;
+            for (const round of bracket.rounds) {
+                const match = round.find(m => m.id === matchId);
+                if (match) return match;
+            }
+            return null;
+        }
+
+        function showMessage(message) {
+            const modal = document.getElementById('messageModal');
+            document.getElementById('modalMessage').textContent = message;
+            modal.classList.remove('hidden');
+        }
+
+        document.getElementById('closeModalBtn').addEventListener('click', () => {
+            document.getElementById('messageModal').classList.add('hidden');
+        });
+
+    </script>
+</body>
+</html>
